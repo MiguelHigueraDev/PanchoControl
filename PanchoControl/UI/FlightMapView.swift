@@ -58,11 +58,12 @@ struct FlightMapView: View {
             .allowsHitTesting(videoAsMainView ? controller.aiVisionEnabled : showPiP)
             .onTapGesture {
                 if !videoAsMainView {
-                    withAnimation(.snappy) { videoAsMainView = true }
+                    videoAsMainView = true
                 }
             }
             .zIndex(videoAsMainView ? 0 : 2)
             .ignoresSafeArea(edges: videoAsMainView ? .all : [])
+            .transaction { $0.animation = nil }
 
             // 2. Persistent Apple Maps Layer (with Tap-to-Plan waypoints)
             MapReader { proxy in
@@ -73,7 +74,7 @@ struct FlightMapView: View {
                            let coord = proxy.convert(point, from: .local) {
                             controller.addDraftWaypoint(at: coord)
                         } else if videoAsMainView && showPiP {
-                            withAnimation(.snappy) { videoAsMainView = false }
+                            videoAsMainView = false
                         }
                     }
             }
@@ -99,6 +100,7 @@ struct FlightMapView: View {
             .opacity(videoAsMainView && !showPiP ? 0 : 1)
             .zIndex(videoAsMainView ? 2 : 0)
             .ignoresSafeArea(edges: videoAsMainView ? [] : .all)
+            .transaction { $0.animation = nil }
 
             // 3. RC-N3 Ergonomic Landscape HUD
             // Top-center stays completely clear for the RC-N3 spring clamp!
