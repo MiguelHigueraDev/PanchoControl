@@ -646,9 +646,6 @@ final class PanchoController {
             seenCmdCountsBox.value = [:]
             seenCommands = [:]
 
-            mfi.setVideoListener { [weak self] videoBytes in
-                self?.videoDecoder.feed(videoBytes)
-            }
             mfi.setLogHandler { [weak self] cat, msg in
                 Task { @MainActor [weak self] in
                     self?.log(msg, category: cat)
@@ -664,6 +661,15 @@ final class PanchoController {
     /// Attaches any `DroneTransport` (real `MFiTransport` or SIL `SimulatedDroneTransport` in tests)
     /// and binds RX frame decoding + immediate disconnect callback directly into `FlightCoreEngine`.
     func attachTransport(_ transport: any DroneTransport) {
+        (transportBox.value as? MFiTransport)?.setVideoListener(nil)
+        videoDecoder.reset()
+        videoStats = videoDecoder.stats
+        if let mfi = transport as? MFiTransport {
+            mfi.setVideoListener { [weak videoDecoder, weak mfi] bytes in
+                guard mfi?.isOpen == true else { return }
+                videoDecoder?.feed(bytes)
+            }
+        }
         transport.setDisconnectListener { [weak self] reason in
             self?.flightCore.ingestLinkDisconnected(reason: reason)
         }
@@ -744,10 +750,13 @@ final class PanchoController {
         if missionState.isActive {
             emergencyStop(reason: "Desconexión del control")
         }
+        (transportBox.value as? MFiTransport)?.setVideoListener(nil)
         transportBox.value?.close()
         transportBox.value = nil
         flightCore.setTransport(nil, framing: framing, senderByte: senderByte)
         flightCore.stopLoop()
+        videoDecoder.reset()
+        videoStats = videoDecoder.stats
         isConnected = false
         transportName = "Desconectado"
         isOsdFresh = false
