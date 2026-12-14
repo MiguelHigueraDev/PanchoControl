@@ -25,9 +25,22 @@ struct VideoStreamStats: Sendable, Equatable {
 
 /// Hardware-accelerated Annex-B HEVC / H.264 decoder feeding an `AVSampleBufferDisplayLayer`.
 final class VideoStreamDecoder: @unchecked Sendable {
+    // The MFi reader also delivers telemetry. It must never wait on a renderer,
+    // the MP4 writer, or a VideoToolbox session being reconfigured.
+    private struct PendingVideo {
+        var packets = [[UInt8]]()
+        var byteCount = 0
+        var discontinuity = false
+    }
+    private let pending = LockedValue(PendingVideo())
+    private let videoQueue = DispatchQueue(label: "com.pancho.video", qos: .userInitiated)
     private let lock = NSLock()
     private var codecMode: VideoCodecMode = .hevc
     private var buffer = [UInt8]()
+    private var hasStartCode = false
+    private var hevcSlices = [[UInt8]]()
+    private var hevcSliceBytes = 0
+    private static let maxPictureSize = 2 * 1024 * 1024
 
     // H.264 parameter sets
     private var h264SPS: [UInt8]?
@@ -37,15 +50,15 @@ final class VideoStreamDecoder: @unchecked Sendable {
     private var hevcSPS: [UInt8]?
     private var hevcPPS: [UInt8]?
     private var hevcParamsDirty = false
-    private var pendingFlushBeforeNextKeyframe = false
 
     private var formatDescription: CMVideoFormatDescription?
     private var activeCodec: VideoCodecMode?
-    private var receivedFirstKeyframe = false
     private var frameIndex: Int64 = 0
     private var statsStorage = VideoStreamStats()
     private var logHandler: (@Sendable (String) -> Void)?
-    private weak var displayLayer: AVSampleBufferDisplayLayer?
+    private weak var renderer: AVSampleBufferVideoRenderer?
+    private var displayNeedsKeyframe = true
+    private var consecutiveBusyFrames = 0
 
     // Local MP4 passthrough recording (zero re-encoding)
     private var assetWriter: AVAssetWriter?
@@ -98,30 +111,16 @@ final class VideoStreamDecoder: @unchecked Sendable {
         lock.unlock()
     }
 
+    @MainActor
     func attach(layer: AVSampleBufferDisplayLayer?) {
+        let next = layer?.sampleBufferRenderer
         lock.lock()
-        let changed = (displayLayer !== layer)
-        let cachedKeyframe = lastKeyframeSampleBuffer
-        if changed {
-            displayLayer = layer
-            // If we don't have a cached keyframe yet, wait for the next IDR from the drone.
-            if cachedKeyframe == nil {
-                receivedFirstKeyframe = false
-            }
-        }
-        lock.unlock()
-
-        // Immediately prime a newly attached layer (e.g. returning from Missions tab)
-        // with the latest cached keyframe so the screen never stays black.
-        if changed, let layer, let keyframe = cachedKeyframe {
-            DispatchQueue.main.async {
-                if layer.sampleBufferRenderer.status == .failed || layer.sampleBufferRenderer.requiresFlushToResumeDecoding {
-                    layer.sampleBufferRenderer.flush()
-                }
-                if layer.sampleBufferRenderer.isReadyForMoreMediaData {
-                    layer.sampleBufferRenderer.enqueue(keyframe)
-                }
-            }
+        defer { lock.unlock() }
+        guard renderer !== next else { return }
+        renderer = next
+        displayNeedsKeyframe = true
+        if let keyframe = lastKeyframeSampleBuffer {
+            displayLocked(keyframe, isSync: true)
         }
     }
 
@@ -331,81 +330,125 @@ final class VideoStreamDecoder: @unchecked Sendable {
     }
 
     private func resetLocked() {
+        pending.value = PendingVideo()
         buffer.removeAll(keepingCapacity: true)
+        hasStartCode = false
+        discardPictureLocked()
         h264SPS = nil
         h264PPS = nil
         hevcVPS = nil
         hevcSPS = nil
         hevcPPS = nil
         hevcParamsDirty = false
-        pendingFlushBeforeNextKeyframe = false
         formatDescription = nil
         activeCodec = nil
-        receivedFirstKeyframe = false
         statsStorage = VideoStreamStats()
-        if let layer = displayLayer {
-            DispatchQueue.main.async {
-                layer.sampleBufferRenderer.flush()
-            }
+        if let completion = pendingSnapshotCompletion {
+            pendingSnapshotCompletion = nil
+            DispatchQueue.main.async { completion(nil) }
         }
+        if let session = aiDecompressionSession {
+            VTDecompressionSessionInvalidate(session)
+            aiDecompressionSession = nil
+        }
+        renderer?.flush(removingDisplayedImage: true, completionHandler: nil)
     }
 
     /// Feeds raw bytes from the `4A 57` RCLink video channel.
     func feed(_ bytes: [UInt8]) {
         guard !bytes.isEmpty else { return }
-        lock.lock()
-        statsStorage.packetsIn += 1
-        buffer.append(contentsOf: bytes)
-
-        let nals = extractCompleteNALUnitsLocked()
-        for nal in nals {
-            statsStorage.nalUnitsFound += 1
-            processNALUnitLocked(nal)
+        let schedule = pending.withLock { input in
+            let wasEmpty = input.packets.isEmpty
+            if input.byteCount + bytes.count > Self.maxPictureSize || input.packets.count >= 1024 {
+                input = PendingVideo(discontinuity: true)
+            }
+            input.packets.append(bytes)
+            input.byteCount += bytes.count
+            return wasEmpty
         }
-
-        if buffer.count > 512 * 1024 {
-            buffer.removeFirst(buffer.count - 64 * 1024)
+        if schedule {
+            videoQueue.async { [weak self] in self?.drainVideo() }
         }
-        lock.unlock()
     }
 
-    /// Splits strictly on 4-byte Annex-B `00 00 00 01` start codes (verified on DJI Neo 2 HEVC stream).
-    private func extractCompleteNALUnitsLocked() -> [[UInt8]] {
-        var starts = [Int]()
-        let count = buffer.count
-        guard count >= 8 else { return [] }
+    private func drainVideo() {
+        lock.lock()
+        defer { lock.unlock() }
+        let batch = pending.withLock { input in
+            defer { input = PendingVideo() }
+            return input
+        }
+        if batch.discontinuity {
+            buffer.removeAll(keepingCapacity: true)
+            hasStartCode = false
+            discardPictureLocked()
+            logHandler?("⚠️ Descarte de video atrasado, esperando keyframe")
+        }
+        statsStorage.packetsIn += batch.packets.count
+        for packet in batch.packets { parseLocked(packet) }
+    }
 
-        var i = 0
-        while i + 3 < count {
-            if buffer[i] == 0x00 && buffer[i + 1] == 0x00 && buffer[i + 2] == 0x00 && buffer[i + 3] == 0x01 {
-                starts.append(i)
-                i += 4
+    private func parseLocked(_ bytes: [UInt8]) {
+        // Both Annex-B prefixes end in 00 00 01. Only the last two bytes of
+        // the previous packet can still be part of a new prefix.
+        var i = max(0, buffer.count - 2)
+        buffer.append(contentsOf: bytes)
+        var start = 0
+        while i + 2 < buffer.count {
+            guard buffer[i] == 0, buffer[i + 1] == 0, buffer[i + 2] == 1 else {
+                i += 1
                 continue
             }
-            i += 1
-        }
-
-        guard starts.count >= 2 else { return [] }
-
-        var nals = [[UInt8]]()
-        nals.reserveCapacity(starts.count - 1)
-        for idx in 0..<(starts.count - 1) {
-            let start = starts[idx] + 4
-            let end = starts[idx + 1]
-            if end > start {
-                nals.append(Array(buffer[start..<end]))
+            var end = i
+            while end > start, buffer[end - 1] == 0 { end -= 1 }
+            if hasStartCode, end > start {
+                finishPictureIfNeededLocked(before: buffer[start..<end])
+                statsStorage.nalUnitsFound += 1
+                processNALUnitLocked(Array(buffer[start..<end]))
             }
+            hasStartCode = true
+            i += 3
+            start = i
         }
+        // The next slice header is enough to release the preceding picture.
+        // Waiting for the entire next NAL would add a frame of live latency.
+        finishPictureIfNeededLocked(before: buffer[start...])
+        if !hasStartCode || buffer.count - start > Self.maxPictureSize {
+            if hasStartCode { discardPictureLocked() }
+            hasStartCode = false
+            start = max(0, buffer.count - 2)
+        }
+        if start > 0 { buffer.removeFirst(start) }
+    }
 
-        let keepFrom = starts.last!
-        if keepFrom > 0 {
-            buffer.removeFirst(keepFrom)
+    private func discardPictureLocked() {
+        hevcSlices.removeAll(keepingCapacity: true)
+        hevcSliceBytes = 0
+        lastKeyframeSampleBuffer = nil
+        displayNeedsKeyframe = true
+    }
+
+    private func finishPictureIfNeededLocked(before next: ArraySlice<UInt8>) {
+        guard let first = hevcSlices.first, let header = next.first else { return }
+        // HEVC first_slice_segment_in_pic_flag follows the two-byte NAL header.
+        if (header >> 1) < 32 {
+            guard next.count >= 3, next[next.startIndex + 2] & 0x80 != 0 else { return }
         }
-        return nals
+        defer {
+            hevcSlices.removeAll(keepingCapacity: true)
+            hevcSliceBytes = 0
+        }
+        let isSync = (16...21).contains(first[0] >> 1)
+        if isSync && (hevcParamsDirty || formatDescription == nil) {
+            rebuildHEVCFormatDescriptionLocked()
+        }
+        guard !hevcParamsDirty, activeCodec == .hevc, let fmt = formatDescription,
+              isSync || lastKeyframeSampleBuffer != nil else { return }
+        enqueueAccessUnitLocked(hevcSlices, formatDescription: fmt, isSync: isSync)
     }
 
     private func processNALUnitLocked(_ nal: [UInt8]) {
-        guard let first = nal.first, !nal.isEmpty else { return }
+        guard let first = nal.first else { return }
 
         let tryHEVC = (codecMode == .hevc) || (codecMode == .auto && activeCodec != .h264)
         let tryH264 = (codecMode == .h264) || (codecMode == .auto && activeCodec != .hevc)
@@ -414,47 +457,36 @@ final class VideoStreamDecoder: @unchecked Sendable {
             let hevcType = (first >> 1) & 0x3F
             switch hevcType {
             case 32: // VPS
-                let clean = trimTrailingZeros(nal)
-                if hevcVPS != clean {
-                    hevcVPS = clean
+                if hevcVPS != nal {
+                    hevcVPS = nal
                     hevcParamsDirty = true
                 }
                 return
             case 33: // SPS
-                let clean = trimTrailingZeros(nal)
-                if hevcSPS != clean {
-                    hevcSPS = clean
+                if hevcSPS != nal {
+                    hevcSPS = nal
                     hevcParamsDirty = true
                 }
                 return
             case 34: // PPS
-                let clean = trimTrailingZeros(nal)
-                if hevcPPS != clean {
-                    hevcPPS = clean
+                if hevcPPS != nal {
+                    hevcPPS = nal
                     hevcParamsDirty = true
                 }
                 return
-            case 16...21: // BLA / IDR_W_RADL / IDR_N_LP / CRA_NUT (keyframes)
-                if hevcParamsDirty || formatDescription == nil {
-                    rebuildHEVCFormatDescriptionLocked()
-                    hevcParamsDirty = false
+            case 0...9, 16...21: // TRAIL / RADL / RASL and BLA / IDR / CRA
+                guard nal.count >= 3, first & 0x80 == 0, nal[1] & 7 != 0 else { return }
+                if nal[2] & 0x80 == 0 {
+                    // Ignore orphan continuations when joining mid-picture.
+                    guard let initial = hevcSlices.first, initial[0] == first else { return }
                 }
-                if activeCodec == .hevc, let fmt = formatDescription {
-                    receivedFirstKeyframe = true
-                    let shouldFlush = pendingFlushBeforeNextKeyframe
-                    pendingFlushBeforeNextKeyframe = false
-                    enqueueNALUnitLocked(nal, formatDescription: fmt, isSync: true, flushBeforeEnqueue: shouldFlush)
+                guard hevcSliceBytes + nal.count + 4 <= Self.maxPictureSize else {
+                    discardPictureLocked()
                     return
                 }
-            case 0...9: // Coded slice segments (TRAIL_N, TRAIL_R, etc.)
-                // Wait for the next keyframe if a resolution/parameter-set change is pending
-                if hevcParamsDirty || pendingFlushBeforeNextKeyframe {
-                    return
-                }
-                if activeCodec == .hevc, receivedFirstKeyframe, let fmt = formatDescription {
-                    enqueueNALUnitLocked(nal, formatDescription: fmt, isSync: false, flushBeforeEnqueue: false)
-                    return
-                }
+                hevcSlices.append(nal)
+                hevcSliceBytes += nal.count + 4
+                return
             default:
                 break
             }
@@ -464,36 +496,27 @@ final class VideoStreamDecoder: @unchecked Sendable {
             let h264Type = first & 0x1F
             switch h264Type {
             case 7: // SPS
-                h264SPS = trimTrailingZeros(nal)
+                h264SPS = nal
                 rebuildH264FormatDescriptionLocked()
                 return
             case 8: // PPS
-                h264PPS = trimTrailingZeros(nal)
+                h264PPS = nal
                 rebuildH264FormatDescriptionLocked()
                 return
             case 5: // IDR keyframe
                 if activeCodec == .h264, let fmt = formatDescription {
-                    receivedFirstKeyframe = true
-                    enqueueNALUnitLocked(nal, formatDescription: fmt, isSync: true)
+                    enqueueAccessUnitLocked([nal], formatDescription: fmt, isSync: true)
                     return
                 }
             case 1: // Non-IDR slice
-                if activeCodec == .h264, receivedFirstKeyframe, let fmt = formatDescription {
-                    enqueueNALUnitLocked(nal, formatDescription: fmt, isSync: false)
+                if activeCodec == .h264, lastKeyframeSampleBuffer != nil, let fmt = formatDescription {
+                    enqueueAccessUnitLocked([nal], formatDescription: fmt, isSync: false)
                     return
                 }
             default:
                 break
             }
         }
-    }
-
-    private func trimTrailingZeros(_ data: [UInt8]) -> [UInt8] {
-        var end = data.count
-        while end > 1 && data[end - 1] == 0x00 {
-            end -= 1
-        }
-        return Array(data[0..<end])
     }
 
     private func rebuildH264FormatDescriptionLocked() {
@@ -561,6 +584,7 @@ final class VideoStreamDecoder: @unchecked Sendable {
             } else {
                 formatChanged = true
             }
+            hevcParamsDirty = false
             formatDescription = desc
             activeCodec = .hevc
             if formatChanged {
@@ -573,11 +597,9 @@ final class VideoStreamDecoder: @unchecked Sendable {
                 statsStorage.resolution = "\(dims.width)×\(dims.height)"
                 statsStorage.hasFormatDescription = true
                 if hadDesc {
-                    // Resolution / SPS changed mid-stream (e.g. 960x720 <-> 1920x1080):
-                    // defer the flush so it executes atomically right before the matching IDR keyframe on main queue.
-                    pendingFlushBeforeNextKeyframe = true
+                    displayNeedsKeyframe = true
                     lastKeyframeSampleBuffer = nil
-                    logHandler?("🎬 Cambio de formato HEVC: \(dims.width)×\(dims.height) — sincronizando con próximo keyframe")
+                    logHandler?("🎬 Cambio de formato HEVC: \(dims.width)×\(dims.height)")
                 } else {
                     logHandler?("🎬 HEVC FormatDescription OK: \(dims.width)×\(dims.height) (VPS=\(vps.count)B, SPS=\(sps.count)B, PPS=\(pps.count)B)")
                 }
@@ -587,15 +609,14 @@ final class VideoStreamDecoder: @unchecked Sendable {
         }
     }
 
-    private func enqueueNALUnitLocked(
-        _ nal: [UInt8],
+    private func enqueueAccessUnitLocked(
+        _ slices: [[UInt8]],
         formatDescription: CMVideoFormatDescription,
-        isSync: Bool,
-        flushBeforeEnqueue: Bool = false
+        isSync: Bool
     ) {
-        guard let layer = displayLayer else { return }
+        guard isSync || renderer != nil || assetWriter != nil || aiTapEnabled else { return }
 
-        let totalSize = 4 + nal.count
+        let totalSize = slices.reduce(0) { $0 + 4 + $1.count }
         var blockBuffer: CMBlockBuffer?
         let createStatus = CMBlockBufferCreateWithMemoryBlock(
             allocator: kCFAllocatorDefault,
@@ -610,22 +631,19 @@ final class VideoStreamDecoder: @unchecked Sendable {
         )
         guard createStatus == kCMBlockBufferNoErr, let blockBuffer else { return }
 
-        var lengthBE = UInt32(nal.count).bigEndian
-        _ = withUnsafeBytes(of: &lengthBE) { ptr in
-            CMBlockBufferReplaceDataBytes(
-                with: ptr.baseAddress!,
-                blockBuffer: blockBuffer,
-                offsetIntoDestination: 0,
-                dataLength: 4
-            )
-        }
-        _ = nal.withUnsafeBufferPointer { ptr in
-            CMBlockBufferReplaceDataBytes(
-                with: ptr.baseAddress!,
-                blockBuffer: blockBuffer,
-                offsetIntoDestination: 4,
-                dataLength: nal.count
-            )
+        var offset = 0
+        for nal in slices {
+            var lengthBE = UInt32(nal.count).bigEndian
+            let lengthStatus = withUnsafeBytes(of: &lengthBE) { ptr in
+                CMBlockBufferReplaceDataBytes(with: ptr.baseAddress!, blockBuffer: blockBuffer,
+                                              offsetIntoDestination: offset, dataLength: 4)
+            }
+            let dataStatus = nal.withUnsafeBufferPointer { ptr in
+                CMBlockBufferReplaceDataBytes(with: ptr.baseAddress!, blockBuffer: blockBuffer,
+                                              offsetIntoDestination: offset + 4, dataLength: nal.count)
+            }
+            guard lengthStatus == noErr, dataStatus == noErr else { return }
+            offset += 4 + nal.count
         }
 
         frameIndex += 1
@@ -666,9 +684,7 @@ final class VideoStreamDecoder: @unchecked Sendable {
             }
         }
 
-        let frameNum = statsStorage.framesEnqueued + 1
-        statsStorage.framesEnqueued = frameNum
-        let logCb = logHandler
+        displayLocked(sampleBuffer, isSync: isSync)
 
         // Cache latest keyframe for instant snapshot + fulfill pending snapshot if any
         var snapshotToFulfill: (@Sendable (URL?) -> Void)?
@@ -708,37 +724,42 @@ final class VideoStreamDecoder: @unchecked Sendable {
                 decodeFrameForAILocked(sampleBuffer: sampleBuffer, formatDescription: formatDescription, callback: aiCb)
             }
         }
+    }
 
-        DispatchQueue.main.async { [weak self] in
-            let renderer = layer.sampleBufferRenderer
-            if flushBeforeEnqueue {
-                renderer.flush()
+    // AVSampleBufferVideoRenderer supports background submission. Serialize the
+    // flush and its matching sync sample with the parser, independent of UI work.
+    private func displayLocked(_ sample: CMSampleBuffer, isSync: Bool) {
+        guard let renderer else { return }
+        if !displayNeedsKeyframe && (renderer.status == .failed || renderer.requiresFlushToResumeDecoding) {
+            logHandler?("⚠️ Video: \(renderer.error?.localizedDescription ?? "decoder interrumpido"), esperando keyframe")
+            displayNeedsKeyframe = true
+        }
+        guard isSync || !displayNeedsKeyframe else { return }
+
+        // Readiness is advisory for a live source. Allow a short burst without
+        // breaking the reference chain, but never queue an unlimited backlog.
+        if renderer.isReadyForMoreMediaData {
+            consecutiveBusyFrames = 0
+        } else if isSync {
+            displayNeedsKeyframe = true
+        } else {
+            consecutiveBusyFrames += 1
+            if consecutiveBusyFrames > 3 {
+                logHandler?("⚠️ Video saturado, esperando keyframe")
+                displayNeedsKeyframe = true
+                return
             }
-            if renderer.status == .failed || renderer.requiresFlushToResumeDecoding {
-                let reason = renderer.status == .failed
-                    ? (renderer.error?.localizedDescription ?? "failed")
-                    : "requiresFlushToResumeDecoding"
-                logCb?("⚠️ Video renderer reset (\(reason)) — flushing & recovering on keyframe")
-                renderer.flush()
-                if !isSync {
-                    if let self {
-                        self.lock.lock()
-                        self.receivedFirstKeyframe = false
-                        self.lock.unlock()
-                    }
-                    return
-                }
-            }
-            if !renderer.isReadyForMoreMediaData && isSync {
-                // Unstick congested decoder immediately on a fresh keyframe instead of dropping the IDR
-                renderer.flush()
-            }
-            if renderer.isReadyForMoreMediaData {
-                renderer.enqueue(sampleBuffer)
-            }
-            if frameNum == 1 {
-                logCb?("🎬 Primer keyframe HEVC enviado a pantalla!")
-            }
+        }
+
+        if displayNeedsKeyframe {
+            renderer.flush()
+            consecutiveBusyFrames = 0
+            displayNeedsKeyframe = false
+        }
+        renderer.enqueue(sample)
+        statsStorage.framesEnqueued += 1
+        if statsStorage.framesEnqueued == 1 {
+            logHandler?("🎬 Primer keyframe \(statsStorage.detectedCodec) enviado a pantalla!")
         }
     }
 }

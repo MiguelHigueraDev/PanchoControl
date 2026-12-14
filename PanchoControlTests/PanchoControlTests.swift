@@ -1,6 +1,210 @@
+import AVFoundation
 import Compression
 import XCTest
 @testable import PanchoControl
+
+final class VideoStreamDecoderTests: XCTestCase {
+    // Two black frames (IDR + P) from x265, with both Annex-B start code lengths.
+    // The smaller stream has two slices per picture. End with a suffix SEI as on the RC.
+    private let hd = [UInt8](Data(base64Encoded: """
+        AAAAAUABDAH//wFgAAADAJAAAAMAAAMAeJKAkAAAAAFCAQEBYAAAAwCQAAADAAADAHigA8CAEOWWSpJMrwFoCAAAAwAI
+        AAADAPBAAAAAAUQBwXK0IkAAAAEoAa8IYPkqXP/7z+Vf9DU1hGQLYXZmAAADAAADAAADAAADAAADAAADAAADAAADAAAD
+        AAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAAD
+        AAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAAD
+        AAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAAD
+        AAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAAD
+        AAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAAD
+        AAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAAD
+        AAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAADAAAD
+        AAADAAADAAADAABjQAAAAAECAdAJfhDCBDD6nRQAAAMAAAMAAAMAAAMAAAMAAAMAFZA=
+        """, options: .ignoreUnknownCharacters)!) + [0, 0, 0, 1, 0x50, 1, 0x80]
+
+    private let sd = [UInt8](Data(base64Encoded: """
+        AAAAAUABDAH//wFgAAADAJAAAAMAAAMAXZKAkAAAAAFCAQEBYAAAAwCQAAADAAADAF2gB4IAtFlkqSTK8BaAgAAAAwCA
+        AAAPBAAAAAFEAcFytEJAAAABKAGvCBi6nGEI+Spc//vP5V/0NTWEZAthdmYAAAMAAAMAAATsqQ3IBujnSAAAAwAAAwAA
+        AwAAtoCTDzTgAAADAAADAAADAAADAamHAAADAAADAAADAAADAAAFpAAAAwAAAwAAAwAAAwAAAwIKAAADAAADAAADAAAD
+        AAAlYAAAASgBK08IGLqcYQj5Klz/+8/lX/Q1NYRkC2F2ZgAAAwAAAwAABOypDcgG6OdIAAADAAADAAADAAC2gJMPNOAA
+        AAMAAAMAAAMAAAMBqYcAAAMAAAMAAAMAAAMAAAWkAAADAAADAAADAAADAAADAgoAAAMAAAMAAAMAAAMAAIyAAAAAAQIB
+        0Al+EMIEDOaRwPqdFAsI9AxVsAAhYNNiAAZ8wwAA1YAAAAacAAAeEAAAAQIBVpAJfhDCBAzmkcD6nRQLCPQMVbAAIWDT
+        YgAGfMMAANWAAAAGnAAFLA==
+        """, options: .ignoreUnknownCharacters)!) + [0, 0, 0, 1, 0x50, 1, 0x80]
+
+    @MainActor
+    func testHEVCFollowsResolutionSwitchesAcrossFragmentedPackets() async throws {
+        let decoder = VideoStreamDecoder()
+        let layer = makeDisplayLayer()
+        decoder.attach(layer: layer)
+        decoder.feed([0xd3, 0xaf, 0x80]) // joined mid-frame
+        for (bytes, resolution, count) in [(hd, "1920×1080", 2), (sd, "960×720", 4), (hd, "1920×1080", 6)] {
+            for byte in bytes { decoder.feed([byte]) }
+            try await waitForFrames(decoder, count)
+            XCTAssertEqual(decoder.stats.resolution, resolution)
+            XCTAssertEqual(decoder.stats.framesEnqueued, count)
+        }
+    }
+
+    @MainActor
+    func testHEVCFourByteStartCodesStillProduceOneSamplePerPicture() async throws {
+        let decoder = VideoStreamDecoder()
+        let layer = makeDisplayLayer()
+        decoder.attach(layer: layer)
+        var bytes = Data(sd)
+        // Expand the three short prefixes of the two-slice IDR and P picture.
+        for offset in [385, 211, 84] { bytes.insert(0, at: offset) }
+        decoder.feed(Array(bytes))
+        try await waitForFrames(decoder, 2)
+        XCTAssertEqual(decoder.stats.framesEnqueued, 2)
+    }
+
+    @MainActor
+    func testAutoDetectsH264WithMixedStartCodes() async throws {
+        // x264 IDR and P frame, followed by an access unit delimiter.
+        let bytes = [UInt8](Data(base64Encoded: """
+            AAAAAWdkAA2stgoP2AiAAAADAIAAAB4HihVwAAAAAWjqw8siwAAAAWWIhAr//vZzfAprbbCVLgV292aj5dCS5fsQ
+            YPrQABinQSc9Xzd3KigCQgAAUkPKw0EhpTiMjzdDgQAAAAFBmjsQn/3xAAAf4A==
+            """, options: .ignoreUnknownCharacters)!)
+        let decoder = VideoStreamDecoder()
+        decoder.mode = .auto
+        let layer = makeDisplayLayer()
+        decoder.attach(layer: layer)
+        decoder.feed(bytes + [0, 0, 1, 9, 0xf0])
+        try await waitForFrames(decoder, 2)
+        XCTAssertEqual(decoder.stats.detectedCodec, "H.264")
+        XCTAssertEqual(decoder.stats.framesEnqueued, 2)
+        if #available(iOS 17.4, *) {
+            let deadline = ContinuousClock.now + .seconds(2)
+            while !layer.isReadyForDisplay && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertTrue(layer.isReadyForDisplay)
+        }
+    }
+
+    @MainActor
+    func testVideoBacklogDoesNotBlockTransportAndResumesAtNextKeyframe() async throws {
+        let decoder = VideoStreamDecoder()
+        let layer = makeDisplayLayer()
+        decoder.attach(layer: layer)
+        let processing = DispatchSemaphore(value: 0)
+        let resume = DispatchSemaphore(value: 0)
+        let returnedToReader = DispatchSemaphore(value: 0)
+        let pauseOnce = LockedValue(true)
+        decoder.setLogHandler { _ in
+            if pauseOnce.withLock({ pause in defer { pause = false }; return pause }) {
+                processing.signal()
+                _ = resume.wait(timeout: .now() + 5)
+            }
+        }
+        DispatchQueue.global(qos: .userInitiated).async { [hd] in
+            decoder.feed(hd)
+            returnedToReader.signal()
+        }
+        XCTAssertEqual(processing.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(returnedToReader.wait(timeout: .now() + 1), .success)
+        // While the decoder is busy, overflow the backlog, then send a P frame
+        // from the broken reference chain followed by a fresh IDR and P frame.
+        let packet = [UInt8](repeating: 0xab, count: 4096)
+        for _ in 0..<600 { decoder.feed(packet) }
+        decoder.feed(Array(hd[634...]))
+        decoder.feed(sd)
+        resume.signal()
+        try await waitForFrames(decoder, 4)
+        XCTAssertEqual(decoder.stats.framesEnqueued, 4)
+        XCTAssertEqual(decoder.stats.resolution, "960×720")
+    }
+
+    @MainActor
+    func testLiveFramesReachRendererWhileMainQueueIsBusy() {
+        let decoder = VideoStreamDecoder()
+        let layer = makeDisplayLayer()
+        decoder.attach(layer: layer)
+        let processing = DispatchSemaphore(value: 0)
+        decoder.setLogHandler { _ in processing.signal() }
+        decoder.feed(hd)
+        XCTAssertEqual(processing.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(decoder.stats.framesEnqueued, 2)
+        XCTAssertEqual(layer.sampleBufferRenderer.status, .rendering)
+    }
+
+    @MainActor
+    func testDisconnectDoesNotReplayOldKeyframeOnNewLayer() async throws {
+        let controller = PanchoController()
+        let transport = SimulatedDroneTransport(startLat: 0, startLon: 0, startAlt: 0)
+        controller.attachTransport(transport)
+        let decoder = controller.videoDecoder
+        let oldLayer = makeDisplayLayer()
+        decoder.attach(layer: oldLayer)
+        decoder.feed(hd)
+        try await waitForFrames(decoder, 2)
+        XCTAssertEqual(decoder.stats.framesEnqueued, 2)
+        controller.disconnectRC()
+        XCTAssertEqual(decoder.stats, VideoStreamStats())
+        controller.attachTransport(transport)
+        defer { controller.disconnectRC() }
+        let newLayer = makeDisplayLayer()
+        decoder.attach(layer: newLayer)
+        XCTAssertEqual(newLayer.sampleBufferRenderer.status, .unknown)
+        decoder.feed(sd)
+        try await waitForFrames(decoder, 2)
+        XCTAssertEqual(newLayer.sampleBufferRenderer.status, .rendering)
+        XCTAssertEqual(decoder.stats.resolution, "960×720")
+    }
+
+    @MainActor
+    func testDisplayKeepsUpdatingThroughRepeatedFormatChanges() async throws {
+        let decoder = VideoStreamDecoder()
+        let layer = makeDisplayLayer()
+        decoder.attach(layer: layer)
+        let decodedWidth = LockedValue(0)
+        decoder.setAIFrameTap(enabled: true) { buffer in
+            decodedWidth.value = CVPixelBufferGetWidth(buffer)
+        }
+        for index in 0...14 {
+            let fullSize = index.isMultiple(of: 2)
+            let expected = fullSize ? 1920 : 960
+            decoder.feed(fullSize ? hd : sd)
+            let deadline = ContinuousClock.now + .seconds(2)
+            let count = (index + 1) * 2
+            while (decodedWidth.value != expected || decoder.stats.framesEnqueued < count) && ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertEqual(decodedWidth.value, expected)
+            XCTAssertEqual(layer.sampleBufferRenderer.status, .rendering)
+            if #available(iOS 17.4, *) {
+                var metrics = await layer.sampleBufferRenderer.videoPerformanceMetrics
+                while (metrics?.totalNumberOfFrames ?? 0) < count && ContinuousClock.now < deadline {
+                    try await Task.sleep(for: .milliseconds(10))
+                    metrics = await layer.sampleBufferRenderer.videoPerformanceMetrics
+                }
+                XCTAssertTrue(layer.isReadyForDisplay)
+                XCTAssertEqual(metrics?.totalNumberOfFrames, count)
+                XCTAssertEqual(metrics?.numberOfCorruptedFrames, 0)
+                XCTAssertEqual(metrics?.numberOfDroppedFrames, 0)
+            }
+        }
+        XCTAssertEqual(decoder.stats.framesEnqueued, 30)
+    }
+
+    @MainActor
+    private func makeDisplayLayer() -> AVSampleBufferDisplayLayer {
+        let layer = AVSampleBufferDisplayLayer()
+        // Keep the layer alive through asynchronous submission and drain it before teardown.
+        addTeardownBlock { @MainActor in
+            await withCheckedContinuation { done in
+                layer.sampleBufferRenderer.flush(removingDisplayedImage: true) { done.resume() }
+            }
+        }
+        return layer
+    }
+
+    @MainActor
+    private func waitForFrames(_ decoder: VideoStreamDecoder, _ count: Int) async throws {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while decoder.stats.framesEnqueued < count && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+}
 
 final class PanchoControlTests: XCTestCase {
 
