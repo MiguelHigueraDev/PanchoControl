@@ -114,7 +114,40 @@ struct KMZEditableDocument: Sendable {
         }
 
         let (slices, parsedWPs) = extractEditablePlacemarks(from: xmlText)
-        guard !parsedWPs.isEmpty else {
+        if parsedWPs.isEmpty {
+            // Fallback for LineString-only KML/KMZ files (e.g. Google My Maps / Google Earth paths):
+            // parse waypoints with MissionParser and synthesize an editable KML document.
+            let baseName = URL(fileURLWithPath: fileName).deletingPathExtension().lastPathComponent
+            let fallbackPlan: MissionPlan?
+            if isZip {
+                fallbackPlan = try? MissionParser.parseKMZ(data: data, name: baseName)
+            } else {
+                fallbackPlan = try? MissionParser.parseKML(data: data, name: baseName, format: "KML")
+            }
+            if let plan = fallbackPlan, !plan.waypoints.isEmpty {
+                let syntheticRoute = SavedRoute(
+                    id: UUID(),
+                    name: plan.name,
+                    createdAt: Date(),
+                    sourceFormat: plan.sourceFormat,
+                    waypoints: plan.waypoints
+                )
+                let syntheticKML = KMLExporter.generateKML(for: syntheticRoute)
+                let (fallbackSlices, fallbackWPs) = extractEditablePlacemarks(from: syntheticKML)
+                if !fallbackWPs.isEmpty {
+                    let kmlName = baseName.isEmpty ? "ruta.kml" : "\(baseName).kml"
+                    return KMZEditableDocument(
+                        fileName: kmlName,
+                        isKMZArchive: false,
+                        originalEntries: [ZipReader.Entry(path: kmlName, data: Data(syntheticKML.utf8))],
+                        primaryXMLPath: kmlName,
+                        originalXMLText: syntheticKML,
+                        xmlInterstitialSlices: fallbackSlices,
+                        originalWaypointIDs: fallbackWPs.map(\.id),
+                        waypoints: fallbackWPs
+                    )
+                }
+            }
             throw KMZEditorError.noEditablePlacemarks
         }
 

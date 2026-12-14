@@ -4,9 +4,15 @@ import UniformTypeIdentifiers
 struct MissionsView: View {
     @Bindable var controller: PanchoController
     var onOpenFlight: () -> Void = {}
+    private enum FileImportTarget {
+        case loadMission
+        case editKMZ
+    }
+
     @State private var showFileImporter = false
-    @State private var showKMZEditorImporter = false
+    @State private var fileImportTarget: FileImportTarget = .loadMission
     @State private var editingKMZDocument: KMZEditableDocument?
+    @State private var importErrorMessage: String?
     @State private var showScriptSheet = false
     @State private var showGridSheet = false
     @State private var showOrbitSheet = false
@@ -278,6 +284,7 @@ struct MissionsView: View {
                 // Import & Script Creator
                 Section("Importar / Comandos") {
                     Button {
+                        fileImportTarget = .loadMission
                         showFileImporter = true
                     } label: {
                         HStack(spacing: 12) {
@@ -293,7 +300,8 @@ struct MissionsView: View {
                     }
 
                     Button {
-                        showKMZEditorImporter = true
+                        fileImportTarget = .editKMZ
+                        showFileImporter = true
                     } label: {
                         HStack(spacing: 12) {
                             iconBadge("slider.horizontal.below.square.and.square.filled", color: .teal)
@@ -528,26 +536,46 @@ struct MissionsView: View {
                 }
                 Button("Cancelar", role: .cancel) { renamingRoute = nil }
             }
+            .alert("Error al abrir archivo", isPresented: Binding(
+                get: { importErrorMessage != nil },
+                set: { if !$0 { importErrorMessage = nil } }
+            )) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text(importErrorMessage ?? "")
+            }
             .fileImporter(
                 isPresented: $showFileImporter,
                 allowedContentTypes: allowedTypes,
                 allowsMultipleSelection: false
             ) { result in
-                if case .success(let urls) = result, let url = urls.first {
-                    controller.loadMission(from: url)
-                }
-            }
-            .fileImporter(
-                isPresented: $showKMZEditorImporter,
-                allowedContentTypes: allowedTypes,
-                allowsMultipleSelection: false
-            ) { result in
-                if case .success(let urls) = result, let url = urls.first {
-                    do {
-                        editingKMZDocument = try KMZEditableDocument.load(from: url)
-                    } catch {
-                        controller.log("Error abriendo KMZ en editor: \(error.localizedDescription)", category: .mission)
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
+                    switch fileImportTarget {
+                    case .loadMission:
+                        controller.loadMission(from: url)
+                    case .editKMZ:
+                        do {
+                            let doc = try KMZEditableDocument.load(from: url)
+                            // Wait for UIDocumentPickerViewController to finish dismissing before presenting fullScreenCover
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(350))
+                                editingKMZDocument = doc
+                            }
+                        } catch {
+                            let msg = error.localizedDescription
+                            controller.log("Error abriendo KMZ en editor: \(msg)", category: .mission)
+                            Task { @MainActor in
+                                try? await Task.sleep(for: .milliseconds(350))
+                                importErrorMessage = msg
+                            }
+                        }
                     }
+                case .failure(let error):
+                    let msg = error.localizedDescription
+                    controller.log("Error en selector de archivos: \(msg)", category: .mission)
+                    importErrorMessage = msg
                 }
             }
         }
