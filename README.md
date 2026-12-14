@@ -1,112 +1,93 @@
 # PanchoControl
 
-**iOS Ground Control Station & Autonomous Mission Flight Controller** built with **SwiftUI** and **Swift 6** for DJI drones (tuned for **DJI Neo 2** + **RC-N3**) over native **MFi External Accessory** transport and the **DUML** protocol — with zero third-party SDK dependencies.
+**iOS Ground Control Station & Autonomous Mission Flight Controller** built with **SwiftUI** and **Swift 6** for DJI drones (tuned for the 151 g **DJI Neo 2** + **RC-N3**) over native **MFi External Accessory** transport and the **DUML** protocol — with zero third-party SDK dependencies.
 
 ---
 
-## Features
+## Key Features
 
-### Direct MFi & DUML Protocol Stack
-- **Native MFi External Accessory Transport (`MFiTransport`)**: Connects directly to DJI controllers (such as **RC-N3**) over `com.dji.logiclink`, `com.dji.protocol`, `com.dji.common`, `com.dji.fly`, and `com.dji.video`.
-- **DUML & RCLink Framing (`DUML`)**: Full incremental DUML stream parser, CRC/wire codec, RCLink envelope handling, tunnel wrapping, and link keepalive.
-- **Virtual Sticks & Discrete Flight Commands (`FlightControl`)**: Bit-packed virtual stick control packets, gimbal pitch control, and discrete flight actions (**Takeoff**, **Land**, **Native FC Return-to-Home**, **Force Land**).
-- **Physical RC Override Detection (`Telemetry`)**: Monitors physical RC sticks (`RCPhysicalSticks`) alongside live OSD telemetry (GPS coordinates, relative altitude, attitude, velocity, battery status, satellite count).
-
-### 20 Hz Flight Core & Closed-Loop Guidance
-- **Dedicated 20 Hz Flight Core (`FlightCoreEngine`)**: Runs the real-time flight control loop off the main thread and publishes immutable `FlightCoreSnapshot` updates to `@MainActor` UI at ~10 Hz (and immediately on state transitions, failsafes, or waypoint events).
-- **Stateful Closed-Loop Guidance (`GuidanceController`)**: Computes cross-track error, smooth approach/arrival control, and geodesic math (`GeoMath`).
-- **Tunable Flight Profiles (`FlightProfile`)**:
-  - **Indoor / Smooth (`Suave / Interior`)**
-  - **Normal (`Normal`)**
-  - **Windy Outdoor (`Brisa / Exterior`)**
-- **Telemetry Sanity Filter (`TelemetrySanityFilter`)**: Rejects GPS glitches and noisy OSD spikes before they affect guidance.
-- **No-GPS Relative Flight Mode**: Supports executing relative movement scripts even without a GPS lock.
-
-### Mission Planning, Generators & Editors
-- **KMZ / KML / DJI WPML Support (`KMZParser`, `ZipReader`, `ZipWriter`)**: Native ZIP reader/writer and XML parser for importing and exporting standard KML and DJI WPML `.kmz` waypoint missions.
-- **Lossless KMZ/KML/WPML Editor (`KMZEditor`, `KMZEditorView`)**: Inspect and edit waypoints, altitudes, speeds, headings, and actions while preserving the underlying document structure.
-- **Scratch-Style Visual Block Route Editor (`BlockRouteEditorView`, `RouteBlock`)**:
-  - Interlocking visual blocks grouped into **Movement** (forward/back/left/right in `m` or `cm`), **Altitude** (up/down), **Rotation** (turn left/right), **Camera & Flow** (wait, speed, photo, record video), and **AI** (`ifDetectAI`).
-  - **Live 2D + Altitude Trajectory Preview (`RoutePreviewCanvas`, `RouteBlockSimulator`)** to visualize the path before takeoff.
-  - **Bidirectional Script Codec (`RouteBlockCodec`)** and built-in **Starter Templates**.
-- **Built-In Mission Generators (`MissionGenerators`)**:
-  - **Mapping Grid** (automated lawnmower survey grid)
-  - **Orbit / POI** (circular orbit around a target)
-  - **Cable Cam** (smooth A-to-B multi-pass rail)
-- **Smart Route Recorder & Persistent Library (`RouteRecorder`, `RouteStore`, `KMLExporter`)**: Record flights using smart GPS + altitude sampling, save/manage routes locally (`Documents/PanchoRoutes`), and export to KML.
-- **Flexible Mission Launch & Resume (`MissionLaunchOptions`, `MissionResumeCheckpoint`)**:
-  - Entry modes: **WP 1 (Start)**, **Nearest Waypoint**, or **Custom Waypoint**.
-  - **Safe Climb First**: Inserts a pure vertical climb before heading to a distant higher waypoint.
-  - Runtime overrides for **Altitude** (follow route vs. fixed), **Speed** (follow route vs. fixed), **Yaw** (follow route, face path, or lock current heading), and **Capture Photo at Every Waypoint** (timelapse / ghost mode).
-  - Configurable finish actions: **Hover**, **Return to Home**, or **Land**.
-  - Checkpoint-based mission pause & resume.
-
-### Tiered Safety Supervisor & Pre-Flight Checks
-- **Explicit Flight State Machine (`FlightStateMachine`)**: Enforces safe state transitions (`idle`, `running`, `hovering`, `paused`, `completed`, `emergencyStopped`).
-- **Pre-Flight Validator (`PreFlightValidator`)**: Validates telemetry freshness, battery level, GPS lock, geofence bounds, and mission integrity before launch.
-- **Tiered Runtime Safety Supervisor (`SafetySupervisor`)**: Evaluates live flight conditions and triggers graduated responses (`allow`, `pauseHover`, `nativeRTH`, `emergencyStop`) on:
-  - OSD telemetry timeout or USB/MFi disconnect
-  - Low battery threshold
-  - Maximum altitude & maximum distance-from-home geofences
-  - Physical RC stick takeover
-- **Audio & Haptic Flight Alerts (`FlightAudioHaptics`)**: Distinct audible and haptic cues for waypoint reached, mission completed, AI detection, low battery, GPS warning, and emergency stop.
-
-### Live Video & On-Device Vision AI
-- **Hardware-Accelerated Video Decoder (`VideoStreamDecoder`, `LiveVideoSurfaceView`)**: Decodes live drone video streams in **HEVC (H.265)**, **H.264**, or **Auto** mode with real-time stream statistics, photo capture, and video recording saved to the iOS Photos library.
-- **On-Device Apple Vision AI (`VisionAIEngine`)**:
-  - Real-time **Person** and **Animal** detection plus **Object Tracking** rendered as normalized bounding-box overlays directly on the live video feed (`FlightMapView`).
-  - **AI-Triggered Autonomous Actions** inside block routes: when a target (`Persona`, `Animal`, or `Cualquiera`) is detected, automatically **Take Photo**, **Record 5s Video**, **Drop GPS Pin + Photo**, or **Hover, Pause & Alert**.
-
-### Telemetry, Blackbox & Diagnostics
-- **Blackbox Flight Recorder (`BlackboxRecorder`)**: Logs high-rate flight telemetry, guidance outputs, cross-track error, and stick commands to disk.
-- **In-App Blackbox Viewer (`BlackboxViewerView`)**: Inspect and analyze recorded flight sessions directly on the device.
-- **SRT Telemetry Subtitles (`SRTTelemetryWriter`)**: Generates synchronized `.srt` telemetry subtitle files alongside recorded videos.
-- **Structured App Logger & Exporter (`AppLogger`, `LogView`, `LogExporter`)**: Categorized live logs with in-app filtering and export for post-flight debugging.
+- **Direct MFi / DUML Control:** Communicates natively with DJI controllers over iOS `ExternalAccessory` protocols (`logiclink`, `protocol`, `common`, `fly`, `video`) without relying on proprietary SDKs.
+- **Autonomous Waypoint & Relative Missions:** Flies GPS waypoint routes (`.kmz` / `.kml` / DJI WPML) as well as **No-GPS relative scripts** (meters/centimeters, altitude steps, turns, waits, camera actions).
+- **Scratch-Style Visual Block Editor:** Build autonomous missions visually using interlocking blocks (**Movement**, **Altitude**, **Rotation**, **Camera**, and **AI**), with a live 2D + altitude trajectory simulator, starter templates, and a bidirectional text-script codec.
+- **Built-In Mission Generators:** Generate **Mapping Grids** (lawnmower surveys), **Orbits / POI**, and **Cable Cam** A-to-B rails directly in the app.
+- **Lossless KMZ / KML / WPML Editor:** Edit waypoints, altitudes, speeds, headings, and actions while preserving the original archive and XML metadata.
+- **Smart Route Recorder & Library:** Record live flights with smart GPS + altitude sampling, persist routes locally, and export to standard KML.
+- **Flexible Launch & Resume:** Choose entry point (**WP 1**, **Nearest WP**, or **Custom WP**), enable **Safe Climb First**, override altitude/speed/yaw on the fly, trigger **photo capture at every waypoint** (timelapse/ghost mode), configure finish actions (**Hover**, **RTH**, **Land**), and resume paused missions from checkpoints.
+- **Live FPV Video & On-Device Vision AI:** Hardware-accelerated **HEVC (H.265) / H.264** decoding with photo capture, video recording to Photos, real-time **Person / Animal detection**, **Object Tracking**, and **AI-triggered autonomous actions** (take photo, record 5s, drop GPS pin + photo, or hover & alert).
+- **Blackbox, SRT & Diagnostics:** High-rate flight blackbox recording with an in-app viewer, synchronized `.srt` telemetry subtitles for recorded videos, audible/haptic flight alerts, and categorized log export.
 
 ---
 
-## Project Structure
+## How It Works (Architecture)
+
+PanchoControl decouples real-time flight control from UI rendering so SwiftUI updates never stall stick transmission or failsafe checks:
 
 ```text
-PanchoControl/
-├── PanchoControl/
-│   ├── Core/
-│   │   ├── AppLogger.swift            # Categorized logger & log exporter
-│   │   ├── BlackboxRecorder.swift     # Flight telemetry blackbox recorder
-│   │   ├── DUML.swift                 # DUML codec, RCLink envelope, stream parser & keepalive
-│   │   ├── FlightAudioHaptics.swift   # Audible & haptic flight event alerts
-│   │   ├── FlightControl.swift        # Virtual stick packets, gimbal pitch & discrete commands
-│   │   ├── FlightCoreEngine.swift     # Dedicated 20 Hz flight control engine
-│   │   ├── GuidanceController.swift   # Closed-loop guidance, flight profiles & sanity filter
-│   │   ├── KMZEditor.swift            # Lossless KMZ/KML/WPML document editor
-│   │   ├── KMZParser.swift            # KMZ/KML/WPML & relative script parser
-│   │   ├── MFiTransport.swift         # Native iOS ExternalAccessory (MFi) transport
-│   │   ├── MissionEngine.swift        # Mission execution, launch options, overrides & controller
-│   │   ├── MissionGenerators.swift    # Mapping Grid, Orbit & Cable Cam generators
-│   │   ├── RouteBlock.swift           # Visual block model, script codec, simulator & templates
-│   │   ├── RouteStore.swift           # Smart route recorder, KML exporter & persistence
-│   │   ├── SRTTelemetryWriter.swift   # Synchronized SRT telemetry subtitle writer
-│   │   ├── SafetySupervisor.swift     # Flight state machine, pre-flight validator & failsafes
-│   │   ├── Telemetry.swift            # OSD decoder, battery, RC sticks & geodesic math
-│   │   ├── VideoStreamDecoder.swift   # Hardware HEVC/H.264 decoder & SwiftUI video surface
-│   │   ├── VisionAIEngine.swift       # On-device Apple Vision detection & object tracking
-│   │   └── ZipReader.swift            # Native ZIP reader/writer for KMZ archives
-│   ├── UI/
-│   │   ├── BlackboxViewerView.swift   # Recorded flight blackbox inspector
-│   │   ├── BlockRouteEditorView.swift # Scratch-style visual block editor & 2D route canvas
-│   │   ├── ConnectionView.swift       # MFi accessory discovery, link status & diagnostics
-│   │   ├── FlightMapView.swift        # Live map, FPV video, Vision AI overlay & launch sheet
-│   │   ├── KMZEditorView.swift        # Waypoint & KMZ route editor UI
-│   │   ├── LogView.swift              # Live categorized log viewer & exporter
-│   │   ├── MissionsView.swift         # Mission library, generators & route management
-│   │   └── RootView.swift             # Main tab navigation
-│   ├── Assets.xcassets/
-│   ├── Info.plist
-│   └── PanchoControlApp.swift
-├── PanchoControlTests/
-│   └── PanchoControlTests.swift       # 34 unit tests covering protocol, guidance, KMZ & safety
-└── PanchoControl.xcodeproj
+  RC-N3 (USB / MFi ExternalAccessory)
+       │                               ▲
+       ▼ (RX: OSD, RC sticks, Video)   │ (TX: 20 Hz Sticks, Gimbal, Discrete Cmds)
+┌──────────────────────┐       ┌──────────────────────┐
+│  DUML / RCLink Stack │       │  DUML / Stick Codec  │
+└──────────┬───────────┘       └──────────▲───────────┘
+           │                              │
+           ▼                              │
+┌─────────────────────────────────────────────────────┐
+│           Dedicated 20 Hz Flight Core Loop          │
+│  Telemetry Sanity Filter ─▶ Safety Supervisor (FSM) │
+│             │                       │               │
+│             ▼                       ▼               │
+│   Closed-Loop Guidance  ─▶  Slew-Limited Stick Out  │
+│        (Pure Pursuit + Body-Frame PID)              │
+└──────────┬──────────────────────────────┬───────────┘
+           │ (~10 Hz Immutable Snapshots) │ (High-Rate Logs)
+           ▼                              ▼
+   SwiftUI Flight Map & HUD       Blackbox & SRT Writers
+           ▲
+           │ (Normalized Bounding Boxes)
+   Hardware Video Decoder (HEVC/H.264) ─▶ Apple Vision AI
 ```
+
+1. **Transport Layer:** Opens native `EASession` input/output streams over MFi, wraps/unwraps RCLink envelopes, maintains link keepalives, and routes telemetry, command responses, and raw video streams.
+2. **20 Hz Flight Core:** Runs on a dedicated background loop. Every 50 ms tick sanitizes incoming OSD telemetry, evaluates the tiered safety supervisor, computes guidance stick outputs, writes blackbox samples, and transmits the next virtual stick frame.
+3. **UI & Vision Pipeline:** Receives immutable `FlightCoreSnapshot` updates at ~10 Hz (and immediately on state transitions, failsafes, or waypoint arrivals). In parallel, the video decoder feeds decoded frames to the on-device Apple Vision engine for detection/tracking overlays and AI block triggers.
+
+---
+
+## Core Algorithms
+
+### 1. Pure Pursuit & Body-Frame Closed-Loop Guidance
+Autonomous waypoint navigation combines **Pure Pursuit** path tracking with a **body-frame closed-loop controller**:
+- **Geodesic Projection (NED):** Converts GPS coordinates into local North-East-Down (NED) distances and bearings using geodesic math.
+- **Cross-Track & Lookahead Aim Point:** Projects the drone's position onto the active segment (`previous → target`) to compute signed cross-track error and places a speed-adaptive lookahead target (`3 m – 8 m`, scaled by `2 × cruiseSpeed`) along the path so the drone converges smoothly back onto the line instead of oscillating.
+- **Body-Frame Rotation:** Rotates NED position error, velocity (`vx`, `vy`, `vz`), and wind-compensation integral into the drone's body frame (**Forward**, **Right**, **Up**) using the current heading (`cos(yaw)` / `sin(yaw)`).
+- **Flight Profiles & Smoothing:** Applies profile-specific gains and stick slew-rate limiting tuned for the ultralight 151 g DJI Neo 2 (**Indoor / Smooth**, **Normal**, **Windy Outdoor**), plus arrival radius, altitude/yaw tolerance, and dwell-time confirmation before advancing waypoints.
+
+### 2. Telemetry Sanity Filter
+Before telemetry reaches guidance, a kinematic glitch filter protects the loop from multipath GPS jumps and barometric spikes:
+- Rejects horizontal teleports exceeding **40 m** in a single frame or implied horizontal speeds above **35 m/s** (when jump > 3.5 m).
+- Rejects vertical spikes exceeding **12 m** or implied vertical speeds above **15 m/s** (when jump > 2 m).
+- Automatically re-anchors after **5 consecutive rejected frames** (handling genuine GPS re-acquisition) or stream pauses longer than **3 seconds**.
+
+### 3. Tiered Runtime Safety Supervisor & Flight State Machine
+Flight execution is governed by an explicit finite state machine (`idle`, `running`, `hovering`, `paused`, `completed`, `emergencyStopped`):
+- **Pre-Flight Validation:** Verifies OSD freshness, battery threshold, GPS lock (for GPS missions), geofence bounds, and mission validity prior to launch.
+- **Graduated Runtime Failsafes:** Evaluates every tick and issues one of four decisions — `allow`, `pauseHover`, `nativeRTH`, or `emergencyStop` — monitoring:
+  - **Physical RC Override:** Immediately yields control when the pilot moves the physical RC sticks.
+  - **Link & Telemetry Health:** Aborts in `< 0.1 s` on physical USB/MFi disconnect and triggers failsafe on OSD timeout (`2.5 s`, tuned for brief OSD dips under 20 Hz TX + HEVC video load).
+  - **Battery & Geofences:** Enforces configurable low-battery thresholds, maximum relative altitude, and maximum distance from Home.
+
+### 4. DUML Wire Protocol & 11-Bit Packed Stick Encoding
+- **DUML v1 Framing (`0x55`):** Encodes and verifies frames with **CRC-8** header checksums (reflected polynomial `0x8C`, init `0x77`) and **CRC-16** payload checksums (reflected polynomial `0x8408`, init `0x3692`), plus incremental stream parsing and `0x51/0x01` transparent-transmission tunnel wrapping for Flight Controller commands.
+- **Virtual Stick Packets (`0x01/0x0a`):** Packs four 11-bit little-endian channels (`roll`, `pitch`, `throttle`, `yaw`) mapped from `[-1.0, +1.0]` into `364..1024..1684` starting at bit 24 of a 28-byte payload, accompanied by a 24-bit rolling counter.
+- **Discrete Flight Commands (`0x03/0x2a`) & Gimbal Pitch:** Encodes native Takeoff (`0x01`), Land (`0x02`), FC Return-to-Home (`0x05`), Force Land (`0x1E`), and timed gimbal pitch commands.
+
+### 5. Hardware Video NAL Assembly & Vision AI Pipeline
+- **Annex-B NAL Parser:** Incrementally parses incoming byte streams in **HEVC** (`VPS/SPS/PPS/IDR/TRAIL`), **H.264** (`SPS/PPS/IDR/non-IDR`), or **Auto-detect** mode, assembling access units for low-latency hardware decoding.
+- **On-Device Vision AI:** Runs Apple `Vision` detection and object tracking on decoded video frames, projecting detections into normalized top-left UI coordinates (`[0..1]`) and feeding match events into the mission engine's `ifDetectAI` triggers.
+
+### 6. Mission Generators & Visual Block Simulator
+- **Procedural Routes:** Generates georeferenced **Mapping Grids**, **Orbits**, and **Cable Cam** legs with automatic heading/altitude interpolation.
+- **Kinematic Preview Simulator:** Simulates visual block programs step-by-step in 2D + altitude space to render the expected trajectory before takeoff.
 
 ---
 
@@ -126,7 +107,7 @@ PanchoControl/
    ```
 2. Open `PanchoControl.xcodeproj` in Xcode.
 3. Select the **PanchoControl** target → **Signing & Capabilities**, choose your **Team**, and update the **Bundle Identifier** if needed.
-4. Build and run on a physical iOS device, or run the test suite (`Cmd + U`).
+4. Build and run on a physical iOS device, or run the unit test suite (`Cmd + U`, 34 tests covering DUML, guidance, sanity filtering, KMZ parsing/editing, and safety rules).
 
 ---
 
