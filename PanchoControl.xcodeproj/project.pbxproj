@@ -1,0 +1,500 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA0000010000000000000001 /* PanchoControlApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000010000000000000001 /* PanchoControlApp.swift */; };
+		AA0000020000000000000001 /* DUML.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000020000000000000001 /* DUML.swift */; };
+		AA0000030000000000000001 /* Telemetry.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000030000000000000001 /* Telemetry.swift */; };
+		AA0000040000000000000001 /* MFiTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000040000000000000001 /* MFiTransport.swift */; };
+		AA0000050000000000000001 /* FlightControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000050000000000000001 /* FlightControl.swift */; };
+		AA0000060000000000000001 /* ZipReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000060000000000000001 /* ZipReader.swift */; };
+		AA0000070000000000000001 /* KMZParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000070000000000000001 /* KMZParser.swift */; };
+		AA0000080000000000000001 /* MissionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000080000000000000001 /* MissionEngine.swift */; };
+		AA0000090000000000000001 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000090000000000000001 /* RootView.swift */; };
+		AA0000100000000000000001 /* FlightMapView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000100000000000000001 /* FlightMapView.swift */; };
+		AA0000110000000000000001 /* MissionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000110000000000000001 /* MissionsView.swift */; };
+		AA0000120000000000000001 /* ConnectionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000120000000000000001 /* ConnectionView.swift */; };
+		AA0000130000000000000001 /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000130000000000000001 /* LogView.swift */; };
+		AA0000140000000000000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0000140000000000000001 /* Assets.xcassets */; };
+		AA0000150000000000000001 /* RouteStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000160000000000000001 /* RouteStore.swift */; };
+		AA0000160000000000000001 /* AppLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000170000000000000001 /* AppLogger.swift */; };
+		AA0000170000000000000001 /* VideoStreamDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000180000000000000001 /* VideoStreamDecoder.swift */; };
+		AA0000180000000000000001 /* MissionGenerators.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000190000000000000001 /* MissionGenerators.swift */; };
+		AA0000190000000000000001 /* VisionAIEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000210000000000000001 /* VisionAIEngine.swift */; };
+		AA0000210000000000000001 /* RouteBlock.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000220000000000000001 /* RouteBlock.swift */; };
+		AA0000220000000000000001 /* BlockRouteEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000230000000000000001 /* BlockRouteEditorView.swift */; };
+		AA0000240000000000000001 /* GuidanceController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000240000000000000001 /* GuidanceController.swift */; };
+		AA0000250000000000000001 /* SafetySupervisor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000250000000000000001 /* SafetySupervisor.swift */; };
+		AA0000260000000000000001 /* BlackboxRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000260000000000000001 /* BlackboxRecorder.swift */; };
+		AA0000270000000000000001 /* FlightCoreEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000270000000000000001 /* FlightCoreEngine.swift */; };
+		AA0000280000000000000001 /* KMZEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000280000000000000001 /* KMZEditor.swift */; };
+		AA0000290000000000000001 /* KMZEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000290000000000000001 /* KMZEditorView.swift */; };
+		AA0000300000000000000001 /* FlightAudioHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB00003000000000000001 /* FlightAudioHaptics.swift */; };
+		AA0000310000000000000001 /* SRTTelemetryWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000310000000000000001 /* SRTTelemetryWriter.swift */; };
+		AA0000320000000000000001 /* BlackboxViewerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000320000000000000001 /* BlackboxViewerView.swift */; };
+		AA0000200000000000000001 /* PanchoControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000200000000000000001 /* PanchoControlTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CC0000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = PP0000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = TT0000010000000000000001;
+			remoteInfo = PanchoControl;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		BB0000010000000000000001 /* PanchoControlApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanchoControlApp.swift; sourceTree = "<group>"; };
+		BB0000020000000000000001 /* DUML.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DUML.swift; sourceTree = "<group>"; };
+		BB0000030000000000000001 /* Telemetry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Telemetry.swift; sourceTree = "<group>"; };
+		BB0000040000000000000001 /* MFiTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MFiTransport.swift; sourceTree = "<group>"; };
+		BB0000050000000000000001 /* FlightControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightControl.swift; sourceTree = "<group>"; };
+		BB0000060000000000000001 /* ZipReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipReader.swift; sourceTree = "<group>"; };
+		BB0000070000000000000001 /* KMZParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KMZParser.swift; sourceTree = "<group>"; };
+		BB0000080000000000000001 /* MissionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionEngine.swift; sourceTree = "<group>"; };
+		BB0000090000000000000001 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		BB0000100000000000000001 /* FlightMapView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightMapView.swift; sourceTree = "<group>"; };
+		BB0000110000000000000001 /* MissionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionsView.swift; sourceTree = "<group>"; };
+		BB0000120000000000000001 /* ConnectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConnectionView.swift; sourceTree = "<group>"; };
+		BB0000130000000000000001 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
+		BB0000140000000000000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BB0000150000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB0000160000000000000001 /* RouteStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteStore.swift; sourceTree = "<group>"; };
+		BB0000170000000000000001 /* AppLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLogger.swift; sourceTree = "<group>"; };
+		BB0000180000000000000001 /* VideoStreamDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoStreamDecoder.swift; sourceTree = "<group>"; };
+		BB0000190000000000000001 /* MissionGenerators.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MissionGenerators.swift; sourceTree = "<group>"; };
+		BB0000210000000000000001 /* VisionAIEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VisionAIEngine.swift; sourceTree = "<group>"; };
+		BB0000220000000000000001 /* RouteBlock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteBlock.swift; sourceTree = "<group>"; };
+		BB0000230000000000000001 /* BlockRouteEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlockRouteEditorView.swift; sourceTree = "<group>"; };
+		BB0000240000000000000001 /* GuidanceController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuidanceController.swift; sourceTree = "<group>"; };
+		BB0000250000000000000001 /* SafetySupervisor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafetySupervisor.swift; sourceTree = "<group>"; };
+		BB0000260000000000000001 /* BlackboxRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlackboxRecorder.swift; sourceTree = "<group>"; };
+		BB0000270000000000000001 /* FlightCoreEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightCoreEngine.swift; sourceTree = "<group>"; };
+		BB0000280000000000000001 /* KMZEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KMZEditor.swift; sourceTree = "<group>"; };
+		BB0000290000000000000001 /* KMZEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KMZEditorView.swift; sourceTree = "<group>"; };
+		BB00003000000000000001 /* FlightAudioHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightAudioHaptics.swift; sourceTree = "<group>"; };
+		BB0000310000000000000001 /* SRTTelemetryWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SRTTelemetryWriter.swift; sourceTree = "<group>"; };
+		BB0000320000000000000001 /* BlackboxViewerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BlackboxViewerView.swift; sourceTree = "<group>"; };
+		BB0000200000000000000001 /* PanchoControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanchoControlTests.swift; sourceTree = "<group>"; };
+		BB0000900000000000000001 /* PanchoControl.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PanchoControl.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0000910000000000000001 /* PanchoControlTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PanchoControlTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		FF0000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FF0000020000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		GG0000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				GG0000020000000000000001 /* PanchoControl */,
+				GG0000050000000000000001 /* PanchoControlTests */,
+				GG0000060000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		GG0000020000000000000001 /* PanchoControl */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000010000000000000001 /* PanchoControlApp.swift */,
+				BB0000150000000000000001 /* Info.plist */,
+				BB0000140000000000000001 /* Assets.xcassets */,
+				GG0000030000000000000001 /* Core */,
+				GG0000040000000000000001 /* UI */,
+			);
+			path = PanchoControl;
+			sourceTree = "<group>";
+		};
+		GG0000030000000000000001 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000020000000000000001 /* DUML.swift */,
+				BB0000030000000000000001 /* Telemetry.swift */,
+				BB0000040000000000000001 /* MFiTransport.swift */,
+				BB0000050000000000000001 /* FlightControl.swift */,
+				BB0000060000000000000001 /* ZipReader.swift */,
+				BB0000070000000000000001 /* KMZParser.swift */,
+				BB0000080000000000000001 /* MissionEngine.swift */,
+				BB0000160000000000000001 /* RouteStore.swift */,
+				BB0000170000000000000001 /* AppLogger.swift */,
+				BB0000180000000000000001 /* VideoStreamDecoder.swift */,
+				BB0000190000000000000001 /* MissionGenerators.swift */,
+				BB0000210000000000000001 /* VisionAIEngine.swift */,
+				BB0000220000000000000001 /* RouteBlock.swift */,
+				BB0000240000000000000001 /* GuidanceController.swift */,
+				BB0000250000000000000001 /* SafetySupervisor.swift */,
+				BB0000260000000000000001 /* BlackboxRecorder.swift */,
+				BB0000270000000000000001 /* FlightCoreEngine.swift */,
+				BB0000280000000000000001 /* KMZEditor.swift */,
+				BB00003000000000000001 /* FlightAudioHaptics.swift */,
+				BB0000310000000000000001 /* SRTTelemetryWriter.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		GG0000040000000000000001 /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000090000000000000001 /* RootView.swift */,
+				BB0000100000000000000001 /* FlightMapView.swift */,
+				BB0000110000000000000001 /* MissionsView.swift */,
+				BB0000120000000000000001 /* ConnectionView.swift */,
+				BB0000130000000000000001 /* LogView.swift */,
+				BB0000230000000000000001 /* BlockRouteEditorView.swift */,
+				BB0000290000000000000001 /* KMZEditorView.swift */,
+				BB0000320000000000000001 /* BlackboxViewerView.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		GG0000050000000000000001 /* PanchoControlTests */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000200000000000000001 /* PanchoControlTests.swift */,
+			);
+			path = PanchoControlTests;
+			sourceTree = "<group>";
+		};
+		GG0000060000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000900000000000000001 /* PanchoControl.app */,
+				BB0000910000000000000001 /* PanchoControlTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		TT0000010000000000000001 /* PanchoControl */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CL0000020000000000000001 /* Build configuration list for PBXNativeTarget "PanchoControl" */;
+			buildPhases = (
+				SS0000010000000000000001 /* Sources */,
+				FF0000010000000000000001 /* Frameworks */,
+				RR0000010000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = PanchoControl;
+			productName = PanchoControl;
+			productReference = BB0000900000000000000001 /* PanchoControl.app */;
+			productType = "com.apple.product-type.application";
+		};
+		TT0000020000000000000001 /* PanchoControlTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CL0000030000000000000001 /* Build configuration list for PBXNativeTarget "PanchoControlTests" */;
+			buildPhases = (
+				SS0000020000000000000001 /* Sources */,
+				FF0000020000000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DD0000010000000000000001 /* PBXTargetDependency */,
+			);
+			name = PanchoControlTests;
+			productName = PanchoControlTests;
+			productReference = BB0000910000000000000001 /* PanchoControlTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		PP0000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 2720;
+			};
+			buildConfigurationList = CL0000010000000000000001 /* Build configuration list for PBXProject "PanchoControl" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				es,
+				en,
+				Base,
+			);
+			mainGroup = GG0000010000000000000001;
+			productRefGroup = GG0000060000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				TT0000010000000000000001 /* PanchoControl */,
+				TT0000020000000000000001 /* PanchoControlTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		RR0000010000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000140000000000000001 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		SS0000010000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000010000000000000001 /* PanchoControlApp.swift in Sources */,
+				AA0000020000000000000001 /* DUML.swift in Sources */,
+				AA0000030000000000000001 /* Telemetry.swift in Sources */,
+				AA0000040000000000000001 /* MFiTransport.swift in Sources */,
+				AA0000050000000000000001 /* FlightControl.swift in Sources */,
+				AA0000060000000000000001 /* ZipReader.swift in Sources */,
+				AA0000070000000000000001 /* KMZParser.swift in Sources */,
+				AA0000080000000000000001 /* MissionEngine.swift in Sources */,
+				AA0000150000000000000001 /* RouteStore.swift in Sources */,
+				AA0000160000000000000001 /* AppLogger.swift in Sources */,
+				AA0000170000000000000001 /* VideoStreamDecoder.swift in Sources */,
+				AA0000180000000000000001 /* MissionGenerators.swift in Sources */,
+				AA0000190000000000000001 /* VisionAIEngine.swift in Sources */,
+				AA0000210000000000000001 /* RouteBlock.swift in Sources */,
+				AA0000240000000000000001 /* GuidanceController.swift in Sources */,
+				AA0000250000000000000001 /* SafetySupervisor.swift in Sources */,
+				AA0000260000000000000001 /* BlackboxRecorder.swift in Sources */,
+				AA0000270000000000000001 /* FlightCoreEngine.swift in Sources */,
+				AA0000280000000000000001 /* KMZEditor.swift in Sources */,
+				AA0000290000000000000001 /* KMZEditorView.swift in Sources */,
+				AA0000300000000000000001 /* FlightAudioHaptics.swift in Sources */,
+				AA0000310000000000000001 /* SRTTelemetryWriter.swift in Sources */,
+				AA0000320000000000000001 /* BlackboxViewerView.swift in Sources */,
+				AA0000090000000000000001 /* RootView.swift in Sources */,
+				AA0000100000000000000001 /* FlightMapView.swift in Sources */,
+				AA0000110000000000000001 /* MissionsView.swift in Sources */,
+				AA0000120000000000000001 /* ConnectionView.swift in Sources */,
+				AA0000130000000000000001 /* LogView.swift in Sources */,
+				AA0000220000000000000001 /* BlockRouteEditorView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		SS0000020000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0000200000000000000001 /* PanchoControlTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DD0000010000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = TT0000010000000000000001 /* PanchoControl */;
+			targetProxy = CC0000010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		BC0000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		BC0000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0.0;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		BC0000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PanchoControl/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pancho.panchocontrol;
+				PRODUCT_NAME = PanchoControl;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		BC0000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = PanchoControl/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pancho.panchocontrol;
+				PRODUCT_NAME = PanchoControl;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		BC0000050000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pancho.panchocontrol.tests;
+				PRODUCT_NAME = PanchoControlTests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PanchoControl.app/PanchoControl";
+			};
+			name = Debug;
+		};
+		BC0000060000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pancho.panchocontrol.tests;
+				PRODUCT_NAME = PanchoControlTests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/PanchoControl.app/PanchoControl";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CL0000010000000000000001 /* Build configuration list for PBXProject "PanchoControl" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC0000010000000000000001 /* Debug */,
+				BC0000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CL0000020000000000000001 /* Build configuration list for PBXNativeTarget "PanchoControl" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC0000030000000000000001 /* Debug */,
+				BC0000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CL0000030000000000000001 /* Build configuration list for PBXNativeTarget "PanchoControlTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BC0000050000000000000001 /* Debug */,
+				BC0000060000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = PP0000010000000000000001 /* Project object */;
+}
